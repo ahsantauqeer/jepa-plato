@@ -1,0 +1,50 @@
+{
+  "name": "epic_audio_imu",
+  "dataset": "epic",
+  "data": "data/prepared/epic",
+  "x": {
+    "slot": "audio",
+    "encoders": [
+      "clap_htsat",
+      "ast_audioset"
+    ]
+  },
+  "y": {
+    "slot": "imu",
+    "encoders": [
+      "imu_jepa",
+      "imu_simclr"
+    ]
+  },
+  "sweep": {
+    "anchors": [
+      10,
+      25,
+      50,
+      100,
+      250,
+      500,
+      1000,
+      2500
+    ],
+    "ks": [
+      32,
+      64
+    ],
+    "draws": 20,
+    "test_size": 1000,
+    "pca_fit": "pool",
+    "split": "block",
+    "block_seconds": 30,
+    "match_seconds": 2.0,
+    "methods": [
+      "procrustes",
+      "ridge",
+      "cca",
+      "random_rot",
+      "shuffled"
+    ]
+  },
+  "emb_dir": "embeddings",
+  "results_dir": "results"
+}

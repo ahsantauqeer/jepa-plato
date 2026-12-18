@@ -1,0 +1,491 @@
+% Draft: "One Rotation Away" -- IEEE journal format (IEEE Access / TNNLS style).
+% Methods and setup are written against the code in this repository; every number in
+% Results must come from results/*/report.md. Items marked \todo are open.
+\documentclass[journal]{IEEEtran}
+\usepackage{amsmath,amssymb,graphicx,booktabs,xcolor,hyperref}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\graphicspath{{figs/}}
+
+\begin{document}
+\title{One Rotation Away: Anchor-Efficient Cross-Modal Bridging of JEPA Representations
+and the Limits of the Platonic Representation Theorem}
+\author{Mohammed Ahsan Tauqeer}
+\maketitle
+
+\begin{abstract}
+We measure how cheaply frozen encoders from different modalities can be bridged with paired
+anchors, and use the measurement to test a recent theorem: that joint-embedding predictive
+architectures (JEPAs) trained on different modalities learn the same representation up to a
+rotation when their positive pairs observe the same world state. On COCO, an orthogonal
+Procrustes rotation reaches half of its plateau within 194--291 anchors for every image
+encoder except MAE (219--620 on Flickr30k); the training objective sets the plateau, not the
+rate. Bridges transfer: an IMU action classifier applied to V-JEPA~2 video through a linear
+map fitted on 500 pairs reaches 0.80 accuracy on 27 UTD-MHAD actions (IMU-only 0.93; rotation
+0.46). V-JEPA~2 is the best video encoder for bridging to IMU on both UTD-MHAD and
+EPIC-KITCHENS. In partner cosine, a rotation recovers 40--91\% of what a linear map achieves.
+Our pre-stated hypotheses fare less well. The JEPA image encoder is not more anchor-efficient
+on image--text (H1). Synchronized pairs are closer to rotation equivalence than image--text
+only when one encoder views two cameras; video--IMU is further from it (H2). A spectral-gap
+estimator predicts subspace recovery only in synthetic worlds with well-separated clusters,
+not on real data (H3).
+\end{abstract}
+
+\begin{IEEEkeywords}
+Representation alignment, joint-embedding predictive architectures, Procrustes analysis,
+multimodal learning, sensor fusion, self-supervised learning.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Independently trained networks often learn representations that are similar up to a simple
+transformation. The Platonic Representation Hypothesis~\cite{huh2024} extends this
+observation across modalities: as models grow and see more data, vision and language
+representations are argued to converge toward a shared statistical model of the world.
+Balestriero and LeCun~\cite{balestriero2026} recently turned the hypothesis into a theorem
+for joint-embedding predictive architectures (JEPAs): encoders trained on different modalities
+recover the same representation up to an orthogonal transformation, provided their positive
+pairs are two observations of the same underlying world state. The premise carries the weight
+of the result. Li~\cite{li2026} argues that it makes the statement vacuous for the paired data
+on which convergence is usually measured, such as an image and a caption, which do not observe
+the same state. Several studies also question how convergence is measured, arguing that
+alignment scores need calibration against a null, are sensitive to scale, and capture
+neighbourhood structure rather than geometry~\cite{groger2026,cave2026,structure2026}.
+
+These debates leave two practical questions open. First, the theorem predicts a \emph{rotation},
+and a rotation is cheap to estimate: if two encoders really differ by one, a few paired
+\emph{anchors} should suffice to bridge them. How many anchors are needed, and whether the
+answer depends on how the encoder was trained, has not been measured. Second, the same-state
+premise is violated by image--text pairs but satisfied by construction for \emph{synchronized
+sensors}, such as two cameras filming the same scene, or video and an inertial measurement unit
+(IMU) worn by the person filming. If the theorem describes real encoders anywhere, it should be
+there; yet convergence has been studied almost exclusively on image--text data.
+
+We address both questions with frozen, publicly available encoders and test three hypotheses:
+\begin{itemize}
+\item[\textbf{H1}] JEPA encoders are more \emph{anchor-efficient}: a Procrustes rotation reaches
+a given retrieval accuracy with fewer paired anchors than it does for contrastive,
+self-distillation, reconstruction or next-token encoders.
+\item[\textbf{H2}] One rotation is close to sufficient when the pairs observe the same world
+state, and clearly insufficient when they do not: the gap between the rotation and an
+unconstrained linear map is smaller for synchronized sensors than for image--text.
+\item[\textbf{H3}] A larger spectral gap of the empirical pair kernel predicts lower
+alignment error.
+\end{itemize}
+
+\noindent Our findings and contributions are:
+\begin{enumerate}
+\item \emph{Bridging is cheap; the objective sets the ceiling, not the rate.} On COCO every
+image encoder except MAE reaches 50\% of its plateau within 194--291 anchors (219--620 on
+Flickr30k), across JEPA, contrastive, self-distillation and reconstruction objectives
+(30 encoder pairs per dataset, with a layer ablation).
+\item \emph{Bridged sensors support zero-shot transfer.} A classifier trained only on IMU
+embeddings labels bridged V-JEPA~2 video with 0.80 accuracy on 27 actions through a linear map
+fitted on 500 pairs (IMU-only 0.93; rotation 0.46).
+\item \emph{A JEPA video encoder bridges best to IMU.} V-JEPA~2 ranks first for video$\to$IMU
+on both UTD-MHAD (wrist) and EPIC-KITCHENS (head-mounted), in every anchor draw on EPIC.
+\item \emph{A quantified rotation--linear gap.} In partner cosine (\texttt{pair\_cos}) the
+rotation recovers 40--91\% of the linear map, read against the value an exact rotation
+under noise reaches (0.92 at $k=64$). To our knowledge this is the first such test on naturally
+synchronized sensor modalities: multi-view video (CMU Panoptic), egocentric
+video--IMU--audio (EPIC-KITCHENS-100) and video--wrist IMU (UTD-MHAD).
+\item \emph{A measurement protocol whose choices changed conclusions}: a plateau taken as the
+best of rotation, ridge and CCA; pool-fitted PCA so that the dimension does not depend on the
+anchor count; time-blocked splits with temporally tolerant retrieval; random-rotation,
+shuffled-anchor and identity controls; and a spectral-gap estimator validated on synthetic
+worlds, with a check for degenerate kernels.
+\end{enumerate}
+
+\noindent The pre-stated hypotheses hold only in part. H1 is not supported on image--text:
+contrastive encoders bridge best and the JEPA image encoder ranks below self-distillation at
+every anchor budget; on sensors the JEPA video encoder ranks first, but it is also the largest
+video encoder. H2 is supported only for one encoder viewing two synchronized cameras, where the
+rotation is close to the noisy-rotation reference; it is contradicted for cross-modal sensor
+pairs, which are no closer to a rotation than image--text (video--audio) or further from it
+(video--IMU). H3 holds for subspace error in synthetic worlds, an effect carried by
+well-separated worlds, and is not supported on real data. All code, configurations and
+per-draw results are released.
+
+\section{Related Work}
+\emph{Representational similarity and convergence.} Representations are compared with
+SVCCA~\cite{raghu2017}, linear CKA~\cite{kornblith2019} and mutual nearest
+neighbours~\cite{huh2024}. Huh et al.~\cite{huh2024} reported that vision--language alignment
+grows with model scale and performance. Later work argued that such scores must be calibrated
+against a null~\cite{groger2026}, examined whether convergence holds at
+scale~\cite{cave2026}, and separated structural from geometric convergence~\cite{structure2026}.
+We report calibrated scores but rely mainly on a different quantity: the number of paired
+anchors a fixed map family needs, which has a direct operational meaning.
+
+\emph{Stitching and translating latent spaces.} Model stitching connects the layers of two
+networks with a learned map to test whether their representations are
+interchangeable~\cite{lenc2015,bansal2021}. Relative representations express each item by its
+similarity to a set of anchors, making independently trained spaces comparable without
+training~\cite{moschella2023}, and latent space translation estimates an orthogonal or linear
+map from a few semantically matched anchors~\cite{maiorca2023}. Orthogonal Procrustes
+alignment~\cite{schonemann1966} has a long history in aligning word embeddings across
+languages~\cite{mikolov2013,xing2015}. Linear maps from frozen image encoders into language
+models~\cite{merullo2023} and training-free multimodal retrieval from paired
+data~\cite{norelli2023} show that frozen unimodal encoders can be bridged cheaply. We measure
+how cheaply as a function of the training objective, and ask when a rotation suffices.
+
+\emph{Joint-embedding predictive architectures.} JEPAs predict the embedding of a target from
+the embedding of a context, rather than reconstructing inputs or contrasting negatives.
+I-JEPA~\cite{assran2023} applies this to images, V-JEPA~\cite{bardes2024} and
+V-JEPA~2~\cite{assran2025} to video, and LeJEPA~\cite{lejepa} and EB-JEPA~\cite{ebjepa} give
+simpler, theoretically motivated training recipes. Our comparison classes are contrastive
+image--text models (CLIP~\cite{radford2021}, SigLIP~\cite{zhai2023}), self-distillation
+(DINOv2~\cite{oquab2024}) and masked reconstruction (MAE~\cite{he2022},
+VideoMAE~\cite{tong2022}). For IMU we train a JEPA-style encoder with an EMA target, in the
+spirit of~\cite{grill2020}, and a contrastive SimCLR encoder~\cite{chen2020}.
+
+\emph{Multimodal sensing.} ImageBind~\cite{girdhar2023} binds IMU, audio and other modalities to
+images by contrastive training on naturally paired data, and IMU2CLIP~\cite{moon2023} aligns
+egocentric IMU with video and text. Both \emph{train} the alignment. We instead ask how much
+alignment already exists between \emph{independently} trained encoders, using synchronized
+recordings from a multi-view studio~\cite{panoptic}, egocentric
+kitchens~\cite{epic} and a wearable action dataset~\cite{utdmhad}.
+
+\section{Method}
+\subsection{Problem setup}
+Let $f$ and $g$ be frozen encoders for modalities $\mathcal{A}$ and $\mathcal{B}$, and
+$\{(x_i, y_i)\}_{i=1}^{N}$ pairs observing the same moment. We hold out a fixed test set
+$\mathcal{T}$ ($|\mathcal{T}|=1000$ unless stated) and draw $m$ anchor pairs from the
+remaining pool $\mathcal{P}$. For temporal data, $\mathcal{T}$ consists of whole 30-s blocks
+of a recording, so no test item has a near-duplicate neighbouring frame among the anchors.
+
+\subsection{Preprocessing}
+Each embedding set is centred, $\ell_2$-normalised, projected to $k$ dimensions by PCA and
+re-normalised. Means and PCA bases are fitted on each modality's \emph{unpaired} pool
+$\mathcal{P}$ only: this uses no pairing information and never sees $\mathcal{T}$, while
+keeping $k$ independent of $m$. (Fitting PCA on the anchors alone caps the dimension at
+$m-1$; we report it as an ablation.) We use $k\in\{64,128,256\}$ for image--text and
+$k\in\{32,64,128\}$ for sensor data.
+
+\subsection{Bridges}
+\emph{Rotation.} $R^\star=\arg\min_{R^\top R=I}\|X_aR-Y_a\|_F$, solved by $R=UV^\top$ with
+$U\Sigma V^\top=\mathrm{SVD}(X_a^\top Y_a)$.
+\emph{Linear map.} Ridge regression $X\!\to\!Y$ without intercept, penalty chosen by
+efficient leave-one-out over $\alpha\in[10^{-3},10^{3}]$.
+\emph{CCA.} Regularised CCA (ridge $0.1\,\mathrm{tr}(C)/d$), $\min(k,m-1)$ components.
+\emph{Controls.} A Haar-random rotation (chance floor), a rotation fitted on shuffled anchors
+(sanity check), and the identity map in the raw space when both encoders share an embedding
+space.
+
+\subsection{Metrics}
+Retrieval is by cosine similarity in the bridged space, in both directions; we report
+Recall@1/5 and median rank, with ties broken at random in expectation. Because ranking
+metrics forgive distortions that preserve neighbour order, we also report \texttt{pair\_cos},
+the mean cosine between each bridged item and its true partner. Anchor efficiency is
+summarised by $m_{50}$ and $m_{80}$, the anchors the rotation needs to reach 50\% and 80\%
+of the best linear-bridge plateau (the highest of rotation, ridge and CCA at the largest
+$m$), and by the area under the curve over $\log m$. Mutual $k$-NN~\cite{huh2024} and linear
+CKA are reported raw and calibrated against a permutation null,
+$(s-\mu_0)/(1-\mu_0)$. All curves show means and 95\% $t$-intervals over 10--20 anchor draws.
+
+\subsection{Spectral gap of the pair kernel}
+We build an empirical pair kernel that is never the identity: a Gaussian kernel in time
+within a recording, multiplied by self-tuning Gaussian kernels~\cite{zelnik2004} on each
+encoder's embeddings. The gap $\lambda_r-\lambda_{r+1}$ of
+$D^{-1/2}KD^{-1/2}$ is estimated with node-subsampling bootstrap intervals and validated on
+synthetic worlds with a known latent kernel. We relate it to two errors after rotation:
+instance error ($1-$Recall@1) and \emph{subspace error}, $1-\frac{1}{r}\sum_j\cos^2\theta_j$
+over the principal angles between the top-$r$ principal subspaces of $XR$ and $Y$.
+
+\section{Experimental Setup}
+\subsection{Data}
+COCO val2017 (5{,}000 images, first caption); Flickr30k (8{,}000 random pairs);
+CMU Panoptic~\cite{panoptic} (5 sequences, HD cameras 00\_00 and 00\_15, 2~fps, 3{,}943 synchronized frame pairs, $|\mathcal{T}|=500$);
+EPIC-KITCHENS-100~\cite{epic} (20 extension videos from 4 participants, 2-s windows, video,
+GoPro accelerometer and gyroscope resampled to 50~Hz, audio at 16~kHz; 1{,}626 windows);
+UTD-MHAD~\cite{utdmhad} (861 sequences, 27 actions, wrist IMU, $|\mathcal{T}|=250$, anchors up to 500).
+
+\subsection{Encoders}
+Table~\ref{tab:encoders} lists the encoders. IMU encoders (JEPA-style and SimCLR, same 0.3M-parameter backbone) are
+trained on each dataset's anchor pool only.
+
+\section{Results}
+\subsection{Anchor efficiency on image--text (RQ1)}
+Across 30 encoder pairs on COCO and 30 on Flickr30k, the rotation bridge orders the image
+encoders identically in every text column except GPT-2, where all encoders are near chance
+(Table~\ref{tab:grid}; COCO: CLIP 0.052 $>$ SigLIP 0.051; Flickr30k: tied at 0.045):
+contrastive (SigLIP, CLIP) $>$ self-distillation (DINOv2) $>$ JEPA (I-JEPA) $>$
+reconstruction (MAE). At $m=2{,}500$, $k=128$ and MPNet text, rotation Recall@1 is 0.351, 0.302,
+0.190, 0.118 and 0.028 on COCO and 0.529, 0.442, 0.331, 0.112 and 0.021 on Flickr30k (chance
+0.001). H1 is therefore not supported on image--text. The difference lies mostly in the
+plateau rather than the rate. Relative to its own plateau, every encoder except MAE reaches
+50\% within $m_{50}=194$--$291$ anchors on COCO; on Flickr30k the spread is wider, with
+SigLIP at 219, CLIP 290, DINOv2 311 and I-JEPA 620 anchors, and I-JEPA never reaches 80\%
+(Table~\ref{tab:eff}). I-JEPA is the largest image encoder (ViT-H, 632M parameters) yet ranks
+below the 86M-parameter models, so its rank is not explained by model size. A layer ablation
+shows its alignment increasing with depth (layer 16 $<$ 24 $<$ 28 $\approx$ final), so the rank
+is not an artifact of layer choice either; its smaller pre-training corpus (ImageNet-1k)
+remains a confound. On the text side, sentence encoders exceed next-token models, and
+Qwen2.5-1.5B is only marginally better than Qwen2.5-0.5B: differences range from $-0.002$ to
+$+0.011$ (Table~\ref{tab:grid}) and are significant in 7 of 10 cells (paired $t$-test over
+anchor draws, $p<0.05$). Fig.~\ref{fig:curves} shows the
+anchor curves and Table~\ref{tab:grid} all 30 pairs.
+
+\input{tables/encoders}
+\input{tables/grid}
+\input{tables/efficiency}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{anchor_curves}
+\caption{Rotation Recall@1 versus the number of paired anchors, image encoders $\to$ MPNet
+text, $k=128$. Bands: 95\% intervals over 20 anchor draws. Dotted: random rotation.}
+\label{fig:curves}
+\end{figure*}
+
+\subsection{Is one rotation enough? (RQ2)}
+We compare the rotation with the unconstrained linear map at the largest $m$. On a
+ranking metric the two are often close, but on \texttt{pair\_cos} the rotation recovers a
+median of 0.76 (range 0.61--0.86) of the linear map on image--text (Fig.~\ref{fig:ratio}).
+For synchronized data the ratio is 0.79--0.91 when the same encoder observes two
+hardware-synchronized cameras (Panoptic), 0.62--0.81 across different encoders on the same
+cameras, 0.43--0.63 for video$\to$wrist IMU (UTD-MHAD), 0.40--0.66 for video$\to$head-mounted
+IMU, 0.70--0.75 for video$\to$audio and 0.44--0.65 for audio$\to$IMU (EPIC-KITCHENS). Only
+the same-encoder multi-view case exceeds image--text. Cross-modal synchronized pairs are not
+closer to rotation equivalence than image--text, and video--IMU is further from it.
+Measured by its own criterion, H2 is therefore supported only for one encoder viewing two
+cameras and contradicted for cross-modal sensor pairs.
+
+The same-encoder result is not trivial. Without fitting, the identity map between the two
+cameras' embeddings gives Recall@1 within $\pm$1~s of 0.11 (MAE), 0.04 (I-JEPA), 0.03 (DINOv2)
+and 0.09 (CLIP), against 0.34, 0.16, 0.11 and 0.11 for the fitted rotation at $k=64$: a change
+of viewpoint moves the embeddings substantially, and a rotation recovers most of what a
+linear map recovers.
+
+The ratio is not an absolute test, because a ratio of 1 is not what a true rotation achieves.
+Ridge regression predicts the conditional mean of the partner, which has a higher cosine to it
+than a rotated noisy input, and it can suppress PCA dimensions that carry only noise. In our
+synthetic sanity worlds, where one modality is an \emph{exact} rotation of the other plus noise,
+the ratio is 0.99 at $k=32$ (the latent dimension) but 0.92 at $k=64$; a lossy, non-orthogonal
+map also reaches 0.81--0.92. We therefore read the ratio comparatively, at fixed $k$. Two
+cameras through the same encoder (0.79--0.91 at $k=64$) are close to the noisy-rotation
+reference, whereas video--IMU (0.40--0.66) and audio--IMU (0.44--0.65) are far below it; on
+video--IMU the linear map also retrieves about twice as often as the rotation. Representations
+of one world state through one encoder are thus consistent with a rotation up to noise;
+cross-modal pairs, even synchronized ones, are not. This is a limit on the theorem's practical
+reach: satisfying the same-state premise with real, non-JEPA-on-both-sides encoders does not
+make a rotation sufficient. The identity control confirms that fitting
+also loses information: CLIP image and text embeddings compared in their native shared space
+score 0.487 (COCO) and 0.696 (Flickr30k) Recall@1, above any fitted rotation.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{rotation_ratio}
+\caption{How close is one rotation to the best linear map? Each dot is one encoder pair at the
+largest $m$ (image--text and EPIC video: $k=128$; others $k=64$; image--text excludes MAE and
+GPT-2); bars mark medians. Dashed: the ratio for an exact rotation plus noise in synthetic
+worlds at $k=64$ (0.92); the ratio of a true rotation is below 1 because ridge regression
+also denoises.}
+\label{fig:ratio}
+\end{figure}
+
+\subsection{Synchronized sensors}
+\emph{Multi-view video.} On Panoptic, with a $\pm$1-s tolerance, rotation Recall@1 between
+the two cameras through the same encoder is 0.34 (MAE), 0.16 (I-JEPA), 0.11 (DINOv2) and 0.11
+(CLIP); a random rotation gives 0.005. Exact-frame recall is lower because neighbouring frames
+in a held-out 30-s block are near-duplicates. The pixel-reconstruction encoder leads here,
+plausibly because two cameras filming one scene share low-level appearance (lighting,
+clothing, background), which a reconstruction objective preserves; JEPA does not lead in every
+same-state setting.
+
+\emph{Video--IMU.} On UTD-MHAD (random split; 250 test sequences, up to 500 anchors), V-JEPA~2
+is the best video encoder, ahead of VideoMAE and per-frame DINOv2. A linear classifier trained
+only on IMU embeddings and applied to bridged V-JEPA~2 video reaches 0.80 accuracy through a
+linear map fitted on 500 pairs and 0.46 through a rotation (27 classes; IMU-only 0.93; the
+majority-class rate is 0.06 and uniform chance $1/27\approx0.037$; Table~\ref{tab:transfer}).
+The split is random over sequences, so the same subjects appear among anchors and test items;
+\todo{cross-subject split (standard UTD-MHAD protocol) to rule out subject leakage}.
+
+\input{tables/transfer}
+
+\emph{EPIC-KITCHENS.} From 20 videos (54~min) we obtain 1{,}626 synchronized 2-s windows of
+egocentric video, head-mounted IMU and audio. The block-wise 1{,}000-window test set leaves
+about 600 anchors, so curves end at $m=500$. Within $\pm$2~s, video$\to$IMU rotation Recall@1 at
+$k=128$ is 0.031--0.043 for V-JEPA~2, against 0.019--0.029 for VideoMAE, 0.021--0.028 for
+per-frame DINOv2 and 0.003 for random-rotation and shuffled-anchor controls; the linear map
+roughly doubles it (0.071--0.079 for V-JEPA~2). V-JEPA~2 again ranks first: it beats
+VideoMAE and DINOv2 in all 20 of 20 paired anchor draws for both IMU encoders (Wilcoxon
+signed-rank $p<10^{-4}$; the draws share one test set, so this measures stability over
+anchors, not over test data). It also ranks first under calibrated CKA (0.39 vs.\ 0.27 and
+0.22). Video$\to$audio behaves differently: the rotation equals the linear map in retrieval
+(V-JEPA~2: 0.044 vs.\ 0.043--0.047), and its \texttt{pair\_cos} ratio, 0.70--0.75, is the
+highest among the cross-modal sensor pairs, though still below the image--text median.
+Audio$\to$IMU is barely above the controls (0.008--0.011).
+
+\subsection{Calibrated alignment scores}
+Permutation-calibrated CKA and mutual $k$-NN agree with anchor efficiency on Panoptic,
+where an encoder paired with itself across cameras scores highest for MAE, I-JEPA and CLIP
+(calibrated CKA 0.86, 0.77, 0.68), but not for DINOv2 (0.54, below its pairing with I-JEPA). On
+COCO they disagree on rank: mutual $k$-NN places DINOv2 above CLIP, whereas CKA and anchor
+efficiency place CLIP first (Table~\ref{tab:align}; with MiniLM text, mutual $k$-NN 0.34 vs.\ 0.30,
+CKA 0.45 vs.\ 0.54). On Flickr30k the two are tied under mutual $k$-NN (0.15 vs.\ 0.15).
+On EPIC, V-JEPA~2 leads for video--IMU under both scores, but for video--audio per-frame
+DINOv2 scores above V-JEPA~2 on both (mutual $k$-NN 0.14 vs.\ 0.12, CKA 0.30 vs.\ 0.27), so the
+JEPA video encoder's lead is specific to IMU.
+
+\input{tables/alignment}
+
+\subsection{Spectral gap (RQ3)}
+The main contribution of this part is a validated estimator and two design lessons. In 21
+synthetic worlds with a known latent kernel, the estimator recovers the true gap (Spearman
+$\rho=0.77$, $p=4\times10^{-5}$). \emph{Lesson 1: the sign of the gap--error relation depends
+on the error.} A larger gap predicts \emph{lower} subspace error ($\rho=-0.55$, $p=0.009$) but
+\emph{higher} instance error ($\rho=+0.64$, $p=0.002$), because dominant cluster structure
+makes individual items within a cluster harder to tell apart; H3 must state which error it
+concerns. Most synthetic worlds cluster near small gaps (median 0.035; maximum 0.71), and the
+relations are carried by the well-separated worlds. Without the 3 largest-gap worlds,
+recovery remains significant ($\rho=0.63$, $p=0.005$) but the subspace relation does not
+($\rho=-0.36$, $p=0.15$); without the 6 largest it vanishes ($\rho=-0.06$, $n=15$).
+\emph{Lesson 2: check the kernel for a non-degenerate spectrum first.} A pair kernel that
+multiplies a narrow Gaussian time kernel into the feature kernels yields, within recordings
+of several minutes, a chain-like graph whose leading eigenvalues coincide (measured gaps
+$10^{-16}$--$10^{-5}$). An earlier version of our real-data analysis used this kernel; we
+discarded it and flag any setting with a median gap below $10^{-4}$ as degenerate.
+
+On real data we therefore use the feature-space pair kernel $K_x\odot K_y$ on 1{,}500 items.
+The real gaps (medians $2\times10^{-3}$--$3\times10^{-2}$) lie in the small-gap range where
+the synthetic relation also disappears. Across the four temporal datasets the correlation
+between gap and subspace error has no consistent sign and none is significant
+(Fig.~\ref{fig:spectral}b; $r=4$: Panoptic $\rho=-0.31$, $n=16$; EPIC video$\to$audio
+$-0.03$ and video$\to$IMU $+0.20$, $n=6$; audio$\to$IMU $+0.60$, $n=4$). The one nominally
+significant value among 16 tests (instance error on EPIC video$\to$IMU, $p=0.005$) does not
+survive correction. H3 is not supported on real data; with 4--16 encoder pairs per dataset,
+these tests have little power.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{spectral}
+\caption{Spectral gap versus subspace error after rotation. (a) Synthetic worlds with a known
+latent kernel; error bars: bootstrap intervals. Most worlds lie at small gaps, and the
+correlation depends on the few well-separated worlds (without the 3 largest-gap worlds,
+$\rho=-0.36$, $p=0.15$). (b) Real encoder pairs, feature-space pair
+kernel, $r=4$; one Spearman correlation per dataset. Gaps are one to two orders of magnitude
+smaller than in (a), and the sign of the relation varies between datasets.}
+\label{fig:spectral}
+\end{figure*}
+
+\section{Discussion and Limitations}
+\emph{What the anchor counts say about the theorem.} On COCO every encoder except MAE
+reaches half of its own plateau within 194--291 anchors (219--620 on Flickr30k); what differs between
+training objectives is the height of the plateau, not the speed of reaching it. A rotation is
+therefore cheap to estimate. Whether it is the \emph{right} map depends on the encoders. On
+image--text, the contrastive models trained with language supervision bridge best, and
+I-JEPA ranks below DINOv2. This is the pattern one expects if language supervision, rather
+than the JEPA objective, determines alignment with text. It is consistent with Li's
+objection~\cite{li2026}: image--caption pairs do not observe the same state, so the theorem
+makes no prediction for them, and no JEPA-specific advantage appears.
+
+\emph{Where the premise holds.} Synchronized sensors satisfy the theorem's premise by
+construction, and they show both what bridging can do and where a rotation stops. V-JEPA~2 is
+the best video encoder for bridging to both wrist IMU (UTD-MHAD) and head-mounted IMU
+(EPIC-KITCHENS), and a linear bridge from 500 pairs carries an IMU classifier to video at 0.80
+accuracy. Yet H2, as stated before the experiments, is contradicted for cross-modal sensor
+pairs: their \texttt{pair\_cos} ratios (video--IMU 0.40--0.66, video--audio 0.70--0.75) are not
+above the image--text median of 0.76, and on video--IMU the linear map retrieves about twice as
+often as the rotation. Only one encoder viewing two cameras comes close to the noisy-rotation
+reference, and the identity control shows that this is not trivial (the fitted rotation
+at least triples identity-map recall for MAE, I-JEPA and DINOv2). We read this as a citable limit on the
+theorem's practical reach: with real encoders that are not JEPAs on both sides, the same-state
+premise leaves a non-orthogonal residual that a few hundred anchors can estimate but a rotation
+cannot absorb. The best same-state encoder was also not always a JEPA: MAE leads on Panoptic,
+and DINOv2 scores above V-JEPA~2 for video--audio. Because V-JEPA~2 (300M parameters) is larger
+than VideoMAE and DINOv2 (86M each) and was pre-trained on different data, its lead on IMU
+supports H1 on sensors only weakly.
+
+\emph{Measurement lessons.} Three choices changed conclusions during this study and should
+be standard. (i) The plateau must be the best of several bridges: ridge regression is not an
+upper bound; the rotation beat it for GPT-2, and CCA beat it elsewhere. (ii) Ranking metrics
+hide geometric error; \texttt{pair\_cos} exposes a rotation--linear gap that Recall@1 often
+does not, but must be compared with a noisy-rotation reference at the same $k$, because ridge
+regression raises it by denoising. (iii) For temporal data, random splits leak near-duplicate frames into the anchors;
+time-blocked splits with tolerant retrieval are necessary. Calibrated alignment scores mostly
+agree with anchor efficiency but can reorder encoders (mutual $k$-NN ranks DINOv2 above CLIP
+on COCO), so a single score is not a reliable summary.
+
+\emph{The spectral gap.} The estimator recovers known gaps in synthetic worlds, where a larger
+gap predicts better subspace recovery but worse instance retrieval, so H3 must specify which
+error it concerns. The synthetic relation is carried by well-separated worlds, and real
+embeddings have gaps in the small-gap range where it also disappears in synthetic data. A
+practical lesson: a pair kernel built from a narrow time kernel and two feature kernels is
+nearly disconnected, its leading eigenvalues coincide, and its gap is not measurable; the
+kernel must be checked for a non-degenerate spectrum before any correlation is interpreted.
+With 4--16 encoder pairs per dataset the real-data correlations have little power, so we report
+H3 as unsupported on real data rather than refuted.
+
+\emph{Limitations.} All encoders are frozen and public, so the training objective is
+confounded with architecture, model size and pre-training data (I-JEPA, for example, is
+trained on ImageNet-1k only, whereas CLIP and SigLIP see hundreds of millions of image--text
+pairs). Model size is not matched: V-JEPA~2 (300M) is larger than VideoMAE-base and
+DINOv2-base (86M), so its lead on IMU is confounded with size (\todo{size-matched
+VideoMAE-large / DINOv2-large video encoders}). The UTD-MHAD split is random rather than
+cross-subject. We use moderate model sizes (up to ViT-H and 1.5B-parameter language models) and one
+layer per model except in the ablation. Datasets are subsets: 5{,}000 COCO and 8{,}000
+Flickr30k pairs, five Panoptic sequences and 54~minutes of EPIC footage, which limits EPIC to
+500 anchors and gives low absolute recall. The IMU encoders are small models we trained on
+each dataset's anchor pool, not established foundation models. Finally, the text JEPA of
+Balestriero and LeCun was not available, so we could not test the theorem with JEPAs on both
+sides of an image--text pair.
+
+\section{Conclusion}
+Frozen encoders from different modalities can be bridged cheaply. A few hundred paired
+anchors bring a rotation to half of its plateau for every image encoder except MAE, and the
+training objective sets the plateau rather than the rate. A linear bridge from 500 pairs
+carries an IMU action classifier to video at 0.80 accuracy on 27 classes. The JEPA video
+encoder V-JEPA~2 bridges best to IMU on two datasets. Measured in partner cosine, a rotation
+recovers 40--91\% of what a linear map achieves. To our knowledge this is the first such
+measurement on naturally synchronized sensor modalities.
+
+The pre-stated hypotheses hold only in part. On image--text, alignment follows language
+supervision rather than the JEPA objective (H1 not supported), consistent with the view that
+the Platonic representation theorem makes no prediction for pairs that do not observe the same
+state. Where the premise holds by construction, one encoder viewing two synchronized cameras is
+rotation-equivalent up to noise. Cross-modal synchronized pairs are no closer to a rotation than
+image--text, and video--IMU is further from it (H2 contradicted for cross-modal pairs). The
+spectral gap predicts subspace recovery only in well-separated synthetic worlds (H3).
+For practitioners, an orthogonal map from a few hundred pairs is a strong, cheap baseline for
+connecting frozen encoders, but a linear map or CCA should be fitted whenever the anchors allow.
+For theory, the results suggest stating convergence claims in terms of how close to a rotation
+two encoders are, measured on data that satisfies the same-state premise, rather than as exact
+equivalence.
+
+\bibliographystyle{IEEEtran}
+\begin{thebibliography}{99}
+\bibitem{huh2024} M.~Huh, B.~Cheung, T.~Wang, and P.~Isola, ``The Platonic representation hypothesis,'' in \emph{Proc. ICML}, 2024, arXiv:2405.07987.
+\bibitem{balestriero2026} R.~Balestriero and Y.~LeCun, ``Proving and improving the Platonic representation hypothesis with JEPAs,'' arXiv:2610.39302, 2026.
+\bibitem{li2026} X.~Li, ``Same-state pairs make one JEPA proof of the Platonic representation hypothesis vacuous,'' arXiv:2611.16182, 2026.
+\bibitem{groger2026} Gr\"oger, Wen, and Brbi\'c, ``Revisiting the Platonic representation hypothesis: An Aristotelian view,'' in \emph{Proc. ICML}, 2026, arXiv:2602.14486.
+\bibitem{cave2026} ``Back into Plato's cave: Examining cross-modal representational convergence at scale,'' arXiv:2604.18572, 2026.
+\bibitem{structure2026} ``What converges in the Platonic representation hypothesis? Structure over geometry,'' arXiv:2609.27252, 2026.
+\bibitem{assran2023} M.~Assran \emph{et al.}, ``Self-supervised learning from images with a joint-embedding predictive architecture,'' in \emph{Proc. CVPR}, 2023.
+\bibitem{lejepa} R.~Balestriero and Y.~LeCun, ``LeJEPA: Provable and scalable self-supervised learning without the heuristics,'' arXiv:2511.08544.
+\bibitem{ebjepa} Terver \emph{et al.}, ``A lightweight library for energy-based joint-embedding predictive architectures,'' arXiv:2602.03604.
+\bibitem{epic} D.~Damen \emph{et al.}, ``Rescaling egocentric vision,'' \emph{IJCV}, 2022, arXiv:2006.13256.
+\bibitem{panoptic} H.~Joo \emph{et al.}, ``Panoptic Studio: A massively multiview system for social motion capture,'' in \emph{Proc. ICCV}, 2015.
+\bibitem{utdmhad} C.~Chen, R.~Jafari, and N.~Kehtarnavaz, ``UTD-MHAD: A multimodal dataset for human action recognition,'' in \emph{Proc. IEEE ICIP}, 2015.
+\bibitem{zelnik2004} L.~Zelnik-Manor and P.~Perona, ``Self-tuning spectral clustering,'' in \emph{Proc. NeurIPS}, 2004.
+\bibitem{kornblith2019} S.~Kornblith, M.~Norouzi, H.~Lee, and G.~Hinton, ``Similarity of neural network representations revisited,'' in \emph{Proc. ICML}, 2019.
+\bibitem{raghu2017} M.~Raghu, J.~Gilmer, J.~Yosinski, and J.~Sohl-Dickstein, ``SVCCA: Singular vector canonical correlation analysis for deep learning dynamics and interpretability,'' in \emph{Proc. NeurIPS}, 2017.
+\bibitem{lenc2015} K.~Lenc and A.~Vedaldi, ``Understanding image representations by measuring their equivariance and equivalence,'' in \emph{Proc. CVPR}, 2015.
+\bibitem{bansal2021} Y.~Bansal, P.~Nakkiran, and B.~Barak, ``Revisiting model stitching to compare neural representations,'' in \emph{Proc. NeurIPS}, 2021.
+\bibitem{moschella2023} L.~Moschella \emph{et al.}, ``Relative representations enable zero-shot latent space communication,'' in \emph{Proc. ICLR}, 2023.
+\bibitem{maiorca2023} V.~Maiorca \emph{et al.}, ``Latent space translation via semantic alignment,'' in \emph{Proc. NeurIPS}, 2023.
+\bibitem{schonemann1966} P.~H. Sch\"onemann, ``A generalized solution of the orthogonal Procrustes problem,'' \emph{Psychometrika}, vol.~31, no.~1, pp.~1--10, 1966.
+\bibitem{mikolov2013} T.~Mikolov, Q.~V. Le, and I.~Sutskever, ``Exploiting similarities among languages for machine translation,'' arXiv:1309.4168, 2013.
+\bibitem{xing2015} C.~Xing, D.~Wang, C.~Liu, and Y.~Lin, ``Normalized word embedding and orthogonal transform for bilingual word translation,'' in \emph{Proc. NAACL}, 2015.
+\bibitem{merullo2023} J.~Merullo, L.~Castricato, C.~Eickhoff, and E.~Pavlick, ``Linearly mapping from image to text space,'' in \emph{Proc. ICLR}, 2023.
+\bibitem{norelli2023} A.~Norelli \emph{et al.}, ``ASIF: Coupled data turns unimodal models to multimodal without training,'' in \emph{Proc. NeurIPS}, 2023.
+\bibitem{bardes2024} A.~Bardes \emph{et al.}, ``Revisiting feature prediction for learning visual representations from video,'' \emph{TMLR}, 2024, arXiv:2404.08471.
+\bibitem{assran2025} M.~Assran \emph{et al.}, ``V-JEPA 2: Self-supervised video models enable understanding, prediction and planning,'' arXiv:2506.09985, 2025.
+\bibitem{radford2021} A.~Radford \emph{et al.}, ``Learning transferable visual models from natural language supervision,'' in \emph{Proc. ICML}, 2021.
+\bibitem{zhai2023} X.~Zhai, B.~Mustafa, A.~Kolesnikov, and L.~Beyer, ``Sigmoid loss for language image pre-training,'' in \emph{Proc. ICCV}, 2023.
+\bibitem{oquab2024} M.~Oquab \emph{et al.}, ``DINOv2: Learning robust visual features without supervision,'' \emph{TMLR}, 2024.
+\bibitem{he2022} K.~He \emph{et al.}, ``Masked autoencoders are scalable vision learners,'' in \emph{Proc. CVPR}, 2022.
+\bibitem{tong2022} Z.~Tong, Y.~Song, J.~Wang, and L.~Wang, ``VideoMAE: Masked autoencoders are data-efficient learners for self-supervised video pre-training,'' in \emph{Proc. NeurIPS}, 2022.
+\bibitem{chen2020} T.~Chen, S.~Kornblith, M.~Norouzi, and G.~Hinton, ``A simple framework for contrastive learning of visual representations,'' in \emph{Proc. ICML}, 2020.
+\bibitem{grill2020} J.-B. Grill \emph{et al.}, ``Bootstrap your own latent: A new approach to self-supervised learning,'' in \emph{Proc. NeurIPS}, 2020.
+\bibitem{girdhar2023} R.~Girdhar \emph{et al.}, ``ImageBind: One embedding space to bind them all,'' in \emph{Proc. CVPR}, 2023.
+\bibitem{moon2023} S.~Moon \emph{et al.}, ``IMU2CLIP: Language-grounded motion sensor translation with multimodal contrastive learning,'' in \emph{Findings of EMNLP}, 2023.
+\end{thebibliography}
+\end{document}

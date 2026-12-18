@@ -1,0 +1,16 @@
+# UTD-MHAD: small video -> IMU pilot plus the zero-shot transfer test (Table 2):
+# a classifier trained on IMU embeddings is applied to rotated video embeddings.
+# Only 861 pairs, so test_size and anchors are scaled down.
+name: utd_mhad
+dataset: utd_mhad
+data: data/prepared/utd_mhad
+labels: true
+x: {slot: video, encoders: [vjepa2_l, videomae_b, dinov2_b14]}
+y: {slot: imu, encoders: [imu_jepa, imu_simclr]}
+sweep:
+  anchors: [10, 25, 50, 100, 250, 500]
+  ks: [32, 64]
+  draws: 20
+  test_size: 250
+  pca_fit: pool
+  methods: [procrustes, ridge, cca, random_rot, shuffled]

@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/raw/
+data/prepared/
+checkpoints/
+# Embeddings are large; keep them out of git and back them up separately.
+embeddings/
+results/*_quick/
+kaggle/build/
+kaggle/output/
+# Local run logs (contain machine paths)
+logs/
+# LaTeX build files
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.toc
+paper/*.synctex.gz

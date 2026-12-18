@@ -1,0 +1,55 @@
+{
+  "name": "panoptic",
+  "dataset": "panoptic",
+  "data": "data/prepared/panoptic",
+  "x": {
+    "slot": "cam00_00",
+    "encoders": [
+      "ijepa_h14",
+      "dinov2_b14",
+      "clip_b16",
+      "mae_b16"
+    ]
+  },
+  "y": {
+    "slot": "cam00_15",
+    "encoders": [
+      "ijepa_h14",
+      "dinov2_b14",
+      "clip_b16",
+      "mae_b16"
+    ]
+  },
+  "sweep": {
+    "anchors": [
+      10,
+      25,
+      50,
+      100,
+      250,
+      500,
+      1000,
+      2500
+    ],
+    "ks": [
+      64,
+      128
+    ],
+    "draws": 20,
+    "test_size": 500,
+    "pca_fit": "pool",
+    "split": "block",
+    "block_seconds": 30,
+    "match_seconds": 1.0,
+    "methods": [
+      "procrustes",
+      "ridge",
+      "cca",
+      "random_rot",
+      "shuffled",
+      "identity"
+    ]
+  },
+  "emb_dir": "embeddings",
+  "results_dir": "results"
+}

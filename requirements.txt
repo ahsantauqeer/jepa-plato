@@ -1,0 +1,16 @@
+# Core: everything that runs on the laptop CPU (sweeps, stats, figures, spectral gap)
+numpy>=2.0
+scipy>=1.13
+scikit-learn>=1.5
+pandas>=2.2
+matplotlib>=3.9
+pyyaml>=6.0
+pytest>=8.0
+
+# Embedding (free GPU tier / RunPod) and data preparation
+torch>=2.4
+transformers>=4.53     # V-JEPA 2 (AutoVideoProcessor) needs a recent release
+torchvision            # used by some video processors
+pillow>=10.0
+av>=12.0               # PyAV: video + audio decoding
+pyarrow>=15            # only for pairdata.flickr30k (Parquet mirror)

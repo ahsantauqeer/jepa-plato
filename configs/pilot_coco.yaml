@@ -1,0 +1,19 @@
+# Week-0 pilot (plan §8): COCO val2017, 4 image encoders of different objectives bridged
+# to one text encoder. Go/no-go = do the anchor curves separate by objective?
+#
+# Embed first (Kaggle/Colab GPU, ~1 h total), e.g.:
+#   python scripts/embed.py --data data/prepared/coco --slot image --encoder dinov2_b14
+# then on the laptop:
+#   python scripts/run_study.py configs/pilot_coco.yaml
+name: pilot_coco
+dataset: coco
+data: data/prepared/coco
+x: {slot: image, encoders: [ijepa_h14, dinov2_b14, clip_b16, mae_b16]}
+y: {slot: text, encoders: [minilm_l6, gpt2]}
+sweep:
+  anchors: [10, 25, 50, 100, 250, 500, 1000, 2500]
+  ks: [64, 128, 256]
+  draws: 10
+  test_size: 1000
+  pca_fit: pool
+  methods: [procrustes, ridge, cca, random_rot, shuffled, identity]

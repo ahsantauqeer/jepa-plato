@@ -1,0 +1,17 @@
+kernel,tau,r,target,median_gap,degenerate,rho,p,n
+feat,0.0,4,error,0.014575869039428202,False,0.6087595874350709,0.19966018946036276,6
+feat,0.0,4,subspace_error,0.014575869039428202,False,-0.028571428571428574,0.9571545189504373,6
+feat,0.0,8,error,0.015626235754155893,False,0.23190841426097938,0.658373571260927,6
+feat,0.0,8,subspace_error,0.015626235754155893,False,-0.3142857142857143,0.5440932944606415,6
+time_feat,1.0,4,error,3.4505731605349865e-13,True,,,6
+time_feat,1.0,4,subspace_error,3.4505731605349865e-13,True,,,6
+time_feat,1.0,8,error,5.6742388565567126e-12,True,,,6
+time_feat,1.0,8,subspace_error,5.6742388565567126e-12,True,,,6
+time_feat,2.0,4,error,1.5668623065678844e-08,True,,,6
+time_feat,2.0,4,subspace_error,1.5668623065678844e-08,True,,,6
+time_feat,2.0,8,error,1.0899602065350678e-07,True,,,6
+time_feat,2.0,8,subspace_error,1.0899602065350678e-07,True,,,6
+time_feat,5.0,4,error,1.664251706334774e-06,True,,,6
+time_feat,5.0,4,subspace_error,1.664251706334774e-06,True,,,6
+time_feat,5.0,8,error,3.2875446500102434e-06,True,,,6
+time_feat,5.0,8,subspace_error,3.2875446500102434e-06,True,,,6

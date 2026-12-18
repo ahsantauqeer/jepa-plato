@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\caption{Zero-shot action transfer on UTD-MHAD ($k=64$, $m=500$, 27 classes; majority-class rate 0.06, uniform chance $1/27\approx0.037$; random split, 250 test sequences). A classifier trained on IMU embeddings is applied to bridged video.
+\emph{IMU}: the same classifier on held-out IMU (within-modality ceiling).}
+\label{tab:transfer}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llccccc}
+\toprule
+Video & IMU & Rotation & Linear & CCA & Random rot. & IMU \\
+\midrule
+V-JEPA 2 & IMU-JEPA & 0.46 & 0.80 & 0.60 & 0.03 & 0.93 \\
+V-JEPA 2 & IMU-SimCLR & 0.47 & 0.80 & 0.69 & 0.03 & 0.93 \\
+VideoMAE & IMU-JEPA & 0.37 & 0.63 & 0.44 & 0.04 & 0.94 \\
+VideoMAE & IMU-SimCLR & 0.40 & 0.62 & 0.55 & 0.04 & 0.93 \\
+DINOv2 & IMU-JEPA & 0.32 & 0.63 & 0.37 & 0.04 & 0.95 \\
+DINOv2 & IMU-SimCLR & 0.33 & 0.60 & 0.51 & 0.04 & 0.93 \\
+\bottomrule
+\end{tabular}
+\end{table}

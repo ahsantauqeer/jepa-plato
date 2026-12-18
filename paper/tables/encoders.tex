@@ -1,0 +1,29 @@
+\begin{table*}[t]
+\centering
+\caption{Frozen encoders. All use the final layer except in the layer ablation. Parameters in millions.}
+\label{tab:encoders}
+\footnotesize
+\begin{tabular}{lllllr}
+\toprule
+Encoder & Modality & Objective & Checkpoint & Pooling & Params (M) \\
+\midrule
+I-JEPA & image & jepa & \texttt{facebook/ijepa\_vith14\_1k} & mean & 632 \\
+DINOv2 & image & self-distillation & \texttt{facebook/dinov2-base} & cls & 86 \\
+CLIP & image & contrastive & \texttt{openai/clip-vit-base-patch16} & projected & 86 \\
+SigLIP & image & contrastive & \texttt{google/siglip-base-patch16-224} & projected & 93 \\
+MAE & image & reconstruction & \texttt{facebook/vit-mae-base} & mean & 86 \\
+CLIP-text & text & contrastive & \texttt{openai/clip-vit-base-patch16} & projected & 63 \\
+MiniLM & text & sentence & \texttt{sentence-transformers/all-MiniLM-L6-v2} & mean & 23 \\
+MPNet & text & sentence & \texttt{sentence-transformers/all-mpnet-base-v2} & mean & 110 \\
+GPT-2 & text & next-token & \texttt{openai-community/gpt2} & mean & 124 \\
+Qwen-0.5B & text & next-token & \texttt{Qwen/Qwen2.5-0.5B} & mean & 494 \\
+Qwen-1.5B & text & next-token & \texttt{Qwen/Qwen2.5-1.5B} & mean & 1540 \\
+V-JEPA 2 & video & jepa & \texttt{facebook/vjepa2-vitl-fpc64-256} & mean & 300 \\
+VideoMAE & video & reconstruction & \texttt{MCG-NJU/videomae-base} & mean & 86 \\
+CLAP & audio & contrastive & \texttt{laion/clap-htsat-unfused} & projected & 30 \\
+AST & audio & supervised & \texttt{MIT/ast-finetuned-audioset-10-10-0.4593} & pooler & 86 \\
+IMU-JEPA & imu & jepa & \texttt{trained here} & mean & 0.3 \\
+IMU-SimCLR & imu & contrastive & \texttt{trained here} & mean & 0.3 \\
+\bottomrule
+\end{tabular}
+\end{table*}

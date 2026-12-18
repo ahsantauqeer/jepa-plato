@@ -1,0 +1,31 @@
+\begin{table}[t]
+\centering
+\caption{Permutation-calibrated alignment, $(s-\mu_0)/(1-\mu_0)$, on 1{,}000 test items at the
+smallest $k$ of each study. Panoptic rows pair an encoder with itself across two cameras.}
+\label{tab:align}
+\footnotesize
+\begin{tabular}{llcc}
+\toprule
+Data & Pair & mutual $k$-NN & CKA \\
+\midrule
+COCO & SigLIP -- MiniLM & 0.34 & 0.57 \\
+COCO & CLIP -- MiniLM & 0.30 & 0.54 \\
+COCO & DINOv2 -- MiniLM & 0.34 & 0.45 \\
+COCO & I-JEPA -- MiniLM & 0.20 & 0.33 \\
+COCO & MAE -- MiniLM & 0.03 & 0.07 \\
+\midrule
+Panoptic & MAE -- MAE & 0.65 & 0.86 \\
+Panoptic & I-JEPA -- I-JEPA & 0.53 & 0.77 \\
+Panoptic & CLIP -- CLIP & 0.31 & 0.68 \\
+Panoptic & DINOv2 -- DINOv2 & 0.33 & 0.54 \\
+\midrule
+EPIC & V-JEPA 2 -- IMU-JEPA & 0.15 & 0.39 \\
+EPIC & VideoMAE -- IMU-JEPA & 0.11 & 0.27 \\
+EPIC & DINOv2 -- IMU-JEPA & 0.13 & 0.22 \\
+\midrule
+EPIC & V-JEPA 2 -- AST & 0.12 & 0.27 \\
+EPIC & VideoMAE -- AST & 0.08 & 0.19 \\
+EPIC & DINOv2 -- AST & 0.14 & 0.30 \\
+\bottomrule
+\end{tabular}
+\end{table}

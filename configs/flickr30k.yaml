@@ -1,0 +1,13 @@
+# Weeks 3-4: second image-text benchmark (8,000 random Flickr30k pairs, one caption each).
+name: flickr30k
+dataset: flickr30k
+data: data/prepared/flickr30k
+x: {slot: image, encoders: [ijepa_h14, dinov2_b14, clip_b16, siglip_b16, mae_b16]}
+y: {slot: text, encoders: [clip_text_b16, minilm_l6, mpnet_base, gpt2, qwen25_05b, qwen25_15b]}
+sweep:
+  anchors: [10, 25, 50, 100, 250, 500, 1000, 2500]
+  ks: [64, 128, 256]
+  draws: 20
+  test_size: 1000
+  pca_fit: pool
+  methods: [procrustes, ridge, cca, random_rot, shuffled, identity]

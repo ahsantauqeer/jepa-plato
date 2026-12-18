@@ -1,0 +1,51 @@
+{
+  "name": "pilot_coco",
+  "dataset": "coco",
+  "data": "data/prepared/coco",
+  "x": {
+    "slot": "image",
+    "encoders": [
+      "ijepa_h14",
+      "dinov2_b14",
+      "clip_b16",
+      "mae_b16"
+    ]
+  },
+  "y": {
+    "slot": "text",
+    "encoders": [
+      "minilm_l6",
+      "gpt2"
+    ]
+  },
+  "sweep": {
+    "anchors": [
+      10,
+      25,
+      50,
+      100,
+      250,
+      500,
+      1000,
+      2500
+    ],
+    "ks": [
+      64,
+      128,
+      256
+    ],
+    "draws": 10,
+    "test_size": 1000,
+    "pca_fit": "pool",
+    "methods": [
+      "procrustes",
+      "ridge",
+      "cca",
+      "random_rot",
+      "shuffled",
+      "identity"
+    ]
+  },
+  "emb_dir": "embeddings",
+  "results_dir": "results"
+}

@@ -1,0 +1,12 @@
+# Pipeline check on synthetic embeddings (scripts/demo_synthetic.py). CPU, ~1-2 min.
+name: synthetic
+dataset: synthetic
+x: {slot: x, encoders: [rot_exact, linear_mix, nonlinear, lossy]}
+y: {slot: y, encoders: [ref]}
+sweep:
+  anchors: [10, 25, 50, 100, 250, 500, 1000, 2500]
+  ks: [32, 64]
+  draws: 10
+  test_size: 1000
+  pca_fit: pool
+  methods: [procrustes, ridge, cca, random_rot, shuffled, identity]

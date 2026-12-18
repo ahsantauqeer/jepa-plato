@@ -1,0 +1,23 @@
+\begin{table}[t]
+\centering
+\caption{Anchor efficiency of the rotation, image $\to$ MPNet text, $k=128$. \emph{Final}:
+rotation Recall@1 at $m=2{,}500$. \emph{Plateau}: best of rotation, ridge and CCA at $m=2{,}500$
+(\emph{by}: which). $m_{50}$/$m_{80}$: anchors for the rotation to reach 50\%/80\% of the
+plateau. Chance 0.001.}
+\label{tab:eff}
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{l ccccc ccc}
+\toprule
+ & \multicolumn{5}{c}{COCO} & \multicolumn{3}{c}{Flickr30k} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-9}
+Image enc. & Final & Plateau & by & $m_{50}$ & $m_{80}$ & Final & $m_{50}$ & $m_{80}$ \\
+\midrule
+SigLIP & 0.351 & 0.367 & ridge & 194 & 730 & 0.529 & 219 & 783 \\
+CLIP & 0.302 & 0.347 & ridge & 226 & 1{,}286 & 0.442 & 290 & 1{,}464 \\
+DINOv2 & 0.190 & 0.205 & ridge & 237 & 1{,}002 & 0.331 & 311 & 1{,}126 \\
+I-JEPA & 0.118 & 0.131 & ridge & 291 & 1{,}312 & 0.112 & 620 & never \\
+MAE & 0.028 & 0.101 & ridge & never & never & 0.021 & never & never \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,55 @@
+{
+  "name": "coco_layers",
+  "dataset": "coco",
+  "data": "data/prepared/coco",
+  "x": {
+    "slot": "image",
+    "encoders": [
+      "ijepa_h14",
+      "ijepa_h14__L16",
+      "ijepa_h14__L24",
+      "ijepa_h14__L28",
+      "dinov2_b14",
+      "clip_b16"
+    ]
+  },
+  "y": {
+    "slot": "text",
+    "encoders": [
+      "minilm_l6",
+      "gpt2",
+      "gpt2__L4",
+      "gpt2__L6",
+      "gpt2__L8",
+      "qwen25_05b",
+      "qwen25_05b__L12"
+    ]
+  },
+  "sweep": {
+    "anchors": [
+      10,
+      25,
+      50,
+      100,
+      250,
+      500,
+      1000,
+      2500
+    ],
+    "ks": [
+      128
+    ],
+    "draws": 10,
+    "test_size": 1000,
+    "pca_fit": "pool",
+    "methods": [
+      "procrustes",
+      "ridge",
+      "cca",
+      "random_rot",
+      "shuffled"
+    ]
+  },
+  "emb_dir": "embeddings",
+  "results_dir": "results"
+}

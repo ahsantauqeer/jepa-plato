@@ -1,0 +1,79 @@
+setting,ratio,x,y,k,study
+"Image–text, COCO",0.8148258502848269,clip_b16,clip_text_b16,128,coco_full
+"Image–text, COCO",0.7932702173493565,clip_b16,minilm_l6,128,coco_full
+"Image–text, COCO",0.8051658728614446,clip_b16,mpnet_base,128,coco_full
+"Image–text, COCO",0.7554961809016495,clip_b16,qwen25_05b,128,coco_full
+"Image–text, COCO",0.7673456255000939,clip_b16,qwen25_15b,128,coco_full
+"Image–text, COCO",0.8016047305832893,dinov2_b14,clip_text_b16,128,coco_full
+"Image–text, COCO",0.7777596544236991,dinov2_b14,minilm_l6,128,coco_full
+"Image–text, COCO",0.7816693044537825,dinov2_b14,mpnet_base,128,coco_full
+"Image–text, COCO",0.6727614595424177,dinov2_b14,qwen25_05b,128,coco_full
+"Image–text, COCO",0.6929032769097005,dinov2_b14,qwen25_15b,128,coco_full
+"Image–text, COCO",0.7094083252974096,ijepa_h14,clip_text_b16,128,coco_full
+"Image–text, COCO",0.6924917179930231,ijepa_h14,minilm_l6,128,coco_full
+"Image–text, COCO",0.699244433195356,ijepa_h14,mpnet_base,128,coco_full
+"Image–text, COCO",0.6369987871178713,ijepa_h14,qwen25_05b,128,coco_full
+"Image–text, COCO",0.6452625649134859,ijepa_h14,qwen25_15b,128,coco_full
+"Image–text, COCO",0.8445061073734499,siglip_b16,clip_text_b16,128,coco_full
+"Image–text, COCO",0.8161539508896405,siglip_b16,minilm_l6,128,coco_full
+"Image–text, COCO",0.8271391496377708,siglip_b16,mpnet_base,128,coco_full
+"Image–text, COCO",0.7670027259138361,siglip_b16,qwen25_05b,128,coco_full
+"Image–text, COCO",0.7777462049774408,siglip_b16,qwen25_15b,128,coco_full
+"Image–text, Flickr30k",0.7980882453748793,clip_b16,clip_text_b16,128,flickr30k
+"Image–text, Flickr30k",0.7569471359222996,clip_b16,minilm_l6,128,flickr30k
+"Image–text, Flickr30k",0.778509918137554,clip_b16,mpnet_base,128,flickr30k
+"Image–text, Flickr30k",0.7343994669471376,clip_b16,qwen25_05b,128,flickr30k
+"Image–text, Flickr30k",0.7484272419769861,clip_b16,qwen25_15b,128,flickr30k
+"Image–text, Flickr30k",0.8084096274656714,dinov2_b14,clip_text_b16,128,flickr30k
+"Image–text, Flickr30k",0.7514137297231288,dinov2_b14,minilm_l6,128,flickr30k
+"Image–text, Flickr30k",0.7789597104957412,dinov2_b14,mpnet_base,128,flickr30k
+"Image–text, Flickr30k",0.6700794799038123,dinov2_b14,qwen25_05b,128,flickr30k
+"Image–text, Flickr30k",0.6863179259128773,dinov2_b14,qwen25_15b,128,flickr30k
+"Image–text, Flickr30k",0.6897730272562107,ijepa_h14,clip_text_b16,128,flickr30k
+"Image–text, Flickr30k",0.6579862758311336,ijepa_h14,minilm_l6,128,flickr30k
+"Image–text, Flickr30k",0.6732535088112099,ijepa_h14,mpnet_base,128,flickr30k
+"Image–text, Flickr30k",0.6129096080471655,ijepa_h14,qwen25_05b,128,flickr30k
+"Image–text, Flickr30k",0.621071784933274,ijepa_h14,qwen25_15b,128,flickr30k
+"Image–text, Flickr30k",0.857580997800226,siglip_b16,clip_text_b16,128,flickr30k
+"Image–text, Flickr30k",0.805046713512891,siglip_b16,minilm_l6,128,flickr30k
+"Image–text, Flickr30k",0.8274058593923119,siglip_b16,mpnet_base,128,flickr30k
+"Image–text, Flickr30k",0.7668530885377308,siglip_b16,qwen25_05b,128,flickr30k
+"Image–text, Flickr30k",0.7821684645010324,siglip_b16,qwen25_15b,128,flickr30k
+"Two cameras, same encoder",0.8621536288068614,clip_b16,clip_b16,64,panoptic
+"Two cameras, same encoder",0.7922462055523639,dinov2_b14,dinov2_b14,64,panoptic
+"Two cameras, same encoder",0.8530859985463065,ijepa_h14,ijepa_h14,64,panoptic
+"Two cameras, same encoder",0.9149477532093033,mae_b16,mae_b16,64,panoptic
+"Two cameras, different encoders",0.787633322410035,clip_b16,dinov2_b14,64,panoptic
+"Two cameras, different encoders",0.742446523858277,clip_b16,ijepa_h14,64,panoptic
+"Two cameras, different encoders",0.6668253911332028,clip_b16,mae_b16,64,panoptic
+"Two cameras, different encoders",0.8010756783127873,dinov2_b14,clip_b16,64,panoptic
+"Two cameras, different encoders",0.8108383500354475,dinov2_b14,ijepa_h14,64,panoptic
+"Two cameras, different encoders",0.686793326471765,dinov2_b14,mae_b16,64,panoptic
+"Two cameras, different encoders",0.7700501160287603,ijepa_h14,clip_b16,64,panoptic
+"Two cameras, different encoders",0.7887141598801002,ijepa_h14,dinov2_b14,64,panoptic
+"Two cameras, different encoders",0.6794833419085347,ijepa_h14,mae_b16,64,panoptic
+"Two cameras, different encoders",0.7004552876356445,mae_b16,clip_b16,64,panoptic
+"Two cameras, different encoders",0.6178665119601777,mae_b16,dinov2_b14,64,panoptic
+"Two cameras, different encoders",0.6770058891378821,mae_b16,ijepa_h14,64,panoptic
+Video → wrist IMU (UTD),0.43066954680399644,dinov2_b14,imu_jepa,64,utd_mhad
+Video → wrist IMU (UTD),0.6122934927972153,dinov2_b14,imu_simclr,64,utd_mhad
+Video → wrist IMU (UTD),0.5693410534433468,videomae_b,imu_jepa,64,utd_mhad
+Video → wrist IMU (UTD),0.6315053393511794,videomae_b,imu_simclr,64,utd_mhad
+Video → wrist IMU (UTD),0.5237050408806025,vjepa2_l,imu_jepa,64,utd_mhad
+Video → wrist IMU (UTD),0.6290748108742469,vjepa2_l,imu_simclr,64,utd_mhad
+Video → head IMU (EPIC),0.40178317237900607,dinov2_b14,imu_jepa,128,epic_video_imu
+Video → head IMU (EPIC),0.5822022719476955,dinov2_b14,imu_simclr,128,epic_video_imu
+Video → head IMU (EPIC),0.5603052252140601,videomae_b,imu_jepa,128,epic_video_imu
+Video → head IMU (EPIC),0.6604635583679481,videomae_b,imu_simclr,128,epic_video_imu
+Video → head IMU (EPIC),0.5189991425552475,vjepa2_l,imu_jepa,128,epic_video_imu
+Video → head IMU (EPIC),0.6131530997576037,vjepa2_l,imu_simclr,128,epic_video_imu
+Video → audio (EPIC),0.752248989218124,dinov2_b14,ast_audioset,128,epic_video_audio
+Video → audio (EPIC),0.7005085119808054,dinov2_b14,clap_htsat,128,epic_video_audio
+Video → audio (EPIC),0.7301560935048824,videomae_b,ast_audioset,128,epic_video_audio
+Video → audio (EPIC),0.7251388635180975,videomae_b,clap_htsat,128,epic_video_audio
+Video → audio (EPIC),0.7235739289293499,vjepa2_l,ast_audioset,128,epic_video_audio
+Video → audio (EPIC),0.6962574332313527,vjepa2_l,clap_htsat,128,epic_video_audio
+Audio → head IMU (EPIC),0.4442857363716709,ast_audioset,imu_jepa,64,epic_audio_imu
+Audio → head IMU (EPIC),0.574034236498652,ast_audioset,imu_simclr,64,epic_audio_imu
+Audio → head IMU (EPIC),0.5130161240342173,clap_htsat,imu_jepa,64,epic_audio_imu
+Audio → head IMU (EPIC),0.6525348303181926,clap_htsat,imu_simclr,64,epic_audio_imu

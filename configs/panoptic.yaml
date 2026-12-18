@@ -1,0 +1,18 @@
+# Weeks 5-6: CMU Panoptic, camera 00_00 -> camera 00_15 (hardware-synchronised: same
+# world state). 5 sequences at 2 fps. Test = whole 30 s blocks, so no test frame has a
+# near-duplicate neighbour among the anchors.
+name: panoptic
+dataset: panoptic
+data: data/prepared/panoptic
+x: {slot: cam00_00, encoders: [ijepa_h14, dinov2_b14, clip_b16, mae_b16]}
+y: {slot: cam00_15, encoders: [ijepa_h14, dinov2_b14, clip_b16, mae_b16]}
+sweep:
+  anchors: [10, 25, 50, 100, 250, 500, 1000, 2500]
+  ks: [64, 128]
+  draws: 20
+  test_size: 500
+  pca_fit: pool
+  split: block
+  block_seconds: 30
+  match_seconds: 1.0   # also report Recall@1 within ±1.0 s (R@1_tol)
+  methods: [procrustes, ridge, cca, random_rot, shuffled, identity]

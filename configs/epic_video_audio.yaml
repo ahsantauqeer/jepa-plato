@@ -1,0 +1,16 @@
+# EPIC-KITCHENS-100 video -> audio (same 2 s windows as epic_video_imu).
+name: epic_video_audio
+dataset: epic
+data: data/prepared/epic
+x: {slot: video, encoders: [vjepa2_l, videomae_b, dinov2_b14]}
+y: {slot: audio, encoders: [clap_htsat, ast_audioset]}
+sweep:
+  anchors: [10, 25, 50, 100, 250, 500, 1000, 2500]
+  ks: [32, 64, 128]
+  draws: 20
+  test_size: 1000
+  pca_fit: pool
+  split: block
+  block_seconds: 30
+  match_seconds: 2.0   # also report Recall@1 within ±2.0 s (R@1_tol)
+  methods: [procrustes, ridge, cca, random_rot, shuffled]
