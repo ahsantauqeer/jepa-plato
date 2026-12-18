@@ -1,142 +1,167 @@
 # One Rotation Away
 
-Code for the project plan *"One Rotation Away: Anchor-Efficient Cross-Modal Bridging of
-JEPA Representations and the Limits of the Platonic Representation Theorem"*.
+This repository holds the code, results and paper for my study *"One Rotation Away:
+Anchor-Efficient Cross-Modal Bridging of JEPA Representations and the Limits of the Platonic
+Representation Theorem"* (paper: [`paper/main.pdf`](paper/main.pdf); full technical report:
+[`docs/TECHNICAL_REPORT.md`](docs/TECHNICAL_REPORT.md)).
 
-Embed paired data with frozen encoders, fit an orthogonal rotation (Procrustes) from m
-paired anchors, and measure cross-modal retrieval as m grows. Compare against an
-unconstrained linear map, CCA and chance controls, across encoder objectives (JEPA,
-contrastive, self-distillation, reconstruction, next-token) and across modalities
-(image–text, multi-view video, video–IMU, video–audio).
+A recent theorem says that JEPAs trained on different modalities learn the same
+representation up to a rotation, as long as their positive pairs are two observations of the
+same world state. I wanted to see what that means in practice. So I took frozen, publicly
+available encoders, fitted an orthogonal rotation (Procrustes) between them from m paired
+*anchors*, and measured cross-modal retrieval as m grows. I compared the rotation with an
+unconstrained linear map, CCA and chance controls. I did this across training objectives
+(JEPA, contrastive, self-distillation, reconstruction, next-token) and across modalities:
+image–text, multi-view video, video–IMU and video–audio.
+
+## What I found
+
+* **Bridging is cheap; the objective sets the ceiling, not the rate.** On COCO every image
+  encoder except MAE reaches half of its plateau within 194–291 anchors (219–620 on
+  Flickr30k).
+* **Bridged sensors support zero-shot transfer.** An action classifier trained only on IMU
+  embeddings labels bridged V-JEPA 2 video with 0.80 accuracy on 27 UTD-MHAD actions, through
+  a linear map fitted on 500 pairs (IMU-only 0.93; rotation 0.46).
+* **A JEPA video encoder bridges best to IMU.** V-JEPA 2 ranks first for video → IMU on both
+  UTD-MHAD (wrist) and EPIC-KITCHENS (head-mounted).
+* **A rotation recovers 40–91 % of what a linear map achieves** in partner cosine.
+
+My three pre-stated hypotheses held only in part:
+
+| Hypothesis | Verdict |
+|---|---|
+| H1: JEPA encoders need fewer anchors | Not supported on image–text (contrastive > self-distillation > JEPA > reconstruction). Weakly supported on sensors, where V-JEPA 2 leads but is also the largest video encoder. |
+| H2: one rotation is close to sufficient when pairs observe the same world state | Supported only when one encoder views two synchronized cameras. Contradicted for cross-modal sensor pairs, which are no closer to a rotation than image–text. |
+| H3: a larger spectral gap of the pair kernel predicts lower alignment error | Holds for subspace error in synthetic worlds (driven by well-separated worlds); not supported on real data. |
+
+## How the code is organised
 
 ```
-pairdata/   Step 1  datasets -> one "prepared pairs" format (COCO, Flickr30k, Panoptic,
-                    synced video+IMU+audio for EPIC / phone recordings, UTD-MHAD)
-encoders/   Step 2  frozen-encoder registry (checkpoint, layer, pooling) + HF wrappers,
-                    small IMU JEPA / SimCLR encoders trained here
-bridge/     Steps 3-6  preprocessing, bridges + controls, metrics, anchor sweep,
-                    spectral gap (Angle A), figures
-scripts/    CLIs: embed, run_study, make_figures, alignment_scores, spectral_gap,
-                    train_imu, demo_synthetic, and Kaggle / RunPod job scripts
-configs/    one YAML per study (pilot, COCO, Panoptic, EPIC, UTD-MHAD, synthetic)
-tests/      known-answer tests (python -m pytest -q)
+pairdata/   datasets -> one "prepared pairs" format (COCO, Flickr30k, Panoptic,
+            synced video+IMU+audio for EPIC, UTD-MHAD)
+encoders/   frozen-encoder registry (checkpoint, layer, pooling) + Hugging Face wrappers,
+            and the small IMU JEPA / SimCLR encoders I trained
+bridge/     preprocessing, bridges + controls, metrics, anchor sweep, transfer,
+            spectral gap, plotting
+scripts/    command-line entry points: embed, run_study, alignment_scores, spectral_gap,
+            train_imu, paper_assets, revision_checks, demo_synthetic, Kaggle / RunPod jobs
+configs/    one YAML per study
+results/    per-draw results, summaries, reports and figures for every study
+paper/      LaTeX source, figures and tables of the paper
+tests/      known-answer tests
 ```
 
-## Install
+The pipeline has four stages. I **prepare** each dataset into a common format, **embed** it
+on a GPU (I used free Kaggle T4s), **sweep** anchor counts, PCA dimensions, bridges and
+random anchor draws on CPU, and finally build the **report and figures**. Embeddings are stored
+as `.npy` files with a JSON sidecar recording the encoder settings and library versions, so
+each later stage runs on its own.
+
+## Reproducing the results
 
 ```bash
 python -m venv .venv && .venv/Scripts/activate      # Windows; source .venv/bin/activate elsewhere
 pip install -r requirements.txt
-python -m pytest -q                                  # 13 tests, a few seconds
+python -m pytest -q                                  # 16 tests, a few seconds
 ```
 
-## Check the pipeline in 3 minutes (no downloads, CPU)
+The quickest check needs no downloads and runs on CPU in about three minutes. It uses
+synthetic "encoders" whose relation is known (an exact rotation, a non-orthogonal linear mix,
+and a lossy map):
 
 ```bash
-python scripts/demo_synthetic.py                     # synthetic "encoders" with known properties
-python scripts/run_study.py configs/synthetic.yaml   # sweep -> results/synthetic/
-python scripts/spectral_gap.py synthetic             # Angle A estimator validation
+python scripts/demo_synthetic.py
+python scripts/run_study.py configs/synthetic.yaml   # -> results/synthetic/
+python scripts/spectral_gap.py synthetic             # validates the spectral-gap estimator
 ```
 
-`results/synthetic/report.md` should show: random rotation and shuffled anchors at chance
-(about 0.001 with a 1000-item gallery); `lossy` with a low ceiling for every method;
-`linear_mix` close to a rotation on Recall@1 but clearly below the linear map on
-`pair_cos` (that is the point of reporting both, see below).
+In `results/synthetic/report.md`, the random rotation and shuffled anchors sit at chance,
+the lossy map has a low ceiling for every method, and the linear mix comes close to a
+rotation on Recall@1 but falls clearly below the linear map on `pair_cos`. That last case
+is why I report both metrics.
 
-## Week-0 pilot (plan §8)
-
-On a free Kaggle/Colab GPU: `bash scripts/kaggle_pilot.sh` (downloads COCO val2017,
-smoke-tests every encoder on 8 samples, embeds 5K pairs with 4 image + 2 text encoders,
-runs the sweep). Or step by step:
+For the real studies, I prepared each dataset with the matching `pairdata` module, embedded
+it with `scripts/embed.py` (one call per encoder), and ran:
 
 ```bash
-bash scripts/download_coco.sh data/raw/coco
-python -m pairdata.coco --images data/raw/coco/val2017 \
-    --annotations data/raw/coco/annotations/captions_val2017.json --out data/prepared/coco
-python scripts/embed.py --data data/prepared/coco --slot image --encoder dinov2_b14 --smoke
-python scripts/embed.py --data data/prepared/coco --slot image --encoder dinov2_b14
-# ... one call per encoder in configs/pilot_coco.yaml ...
-python scripts/run_study.py configs/pilot_coco.yaml --quick   # 3 draws, smallest k
-python scripts/run_study.py configs/pilot_coco.yaml           # full
+python scripts/run_study.py configs/<study>.yaml          # anchor sweep, resumable
+python scripts/alignment_scores.py configs/<study>.yaml   # calibrated mutual kNN / CKA
+python scripts/spectral_gap.py real configs/<study>.yaml  # temporal studies only
+python scripts/paper_assets.py                            # paper figures and tables
+python scripts/revision_checks.py                         # extra checks reported in the paper
 ```
 
-`results/pilot_coco/report.md` ends with the **go / no-go** line: whether the rotation
-curves of different image encoders have non-overlapping 95 % CIs at small anchor counts.
+| Study | Data | Config |
+|---|---|---|
+| Image–text | COCO val2017 (5,000 pairs), Flickr30k (8,000) | `coco_full.yaml`, `flickr30k.yaml`, `coco_layers.yaml` |
+| Multi-view video | CMU Panoptic, 5 sequences, cameras 00_00 and 00_15 | `panoptic.yaml` |
+| Video–IMU–audio | EPIC-KITCHENS-100, 20 extension videos (54 min) | `epic_video_imu.yaml`, `epic_video_audio.yaml`, `epic_audio_imu.yaml` |
+| Video–IMU + transfer | UTD-MHAD, 861 sequences, 27 actions | `utd_mhad.yaml` |
 
-## Full studies
+The datasets, embeddings and trained IMU checkpoints are not in this repository because of
+their size and, for EPIC-KITCHENS, its non-commercial licence. Everything downstream of the
+embeddings (per-draw `raw.csv`, summaries, figures) is included.
 
-| Study | Prepare | Embed where | Config |
-|---|---|---|---|
-| Image–text (RQ1) | `pairdata.coco`, `pairdata.flickr30k` | Kaggle | `coco_full.yaml` |
-| Multi-view (RQ2) | `pairdata.panoptic --seq ... --cams 00_00 00_15` | Kaggle | `panoptic.yaml` |
-| Video–IMU / audio (RQ2) | `pairdata.synced` per video, then `pairdata.merge` | RunPod (`scripts/runpod_video.sh`) | `epic_video_imu.yaml` |
-| Transfer (Table 2) | `pairdata.utd_mhad` | RunPod | `utd_mhad.yaml` (`labels: true`) |
-| Spectral gap (RQ3) | needs `t` (and `seq`) in meta.csv | – | `spectral_gap.py real <config>` |
-| Table 3 | – | – | `alignment_scores.py <config> --n 500 1000 4000` |
-
-`python scripts/list_encoders.py --markdown` prints the encoder table for the appendix
-(checkpoint, layer, pooling, size): every encoder setting lives in
-`encoders/registry.py` and nowhere else. Every embedding also gets a `.json` sidecar with
-the settings and library versions it was made with.
-
-## Outputs of a study (`results/<name>/`)
+Each study writes the following files to `results/<study>/`:
 
 | File | Content |
 |---|---|
-| `raw.csv` | one row per (pair, k, m, draw, method): R@1/5/10 both directions, median rank, `pair_cos`, ridge alpha, transfer accuracies |
+| `raw.csv` | one row per (pair, k, m, draw, method): Recall@1/5/10 in both directions, median rank, `pair_cos`, ridge alpha, transfer accuracy |
 | `summary.csv` | mean and 95 % t-interval over draws |
-| `efficiency.csv` | Table 1: m50, m80 (anchors to reach 50 % / 80 % of the ridge plateau), AUC over log m |
-| `transfer.csv` | Table 2 (labelled datasets) |
-| `alignment_scores.csv` | Table 3: raw and permutation-calibrated mutual kNN and CKA |
-| `figures/` | Fig. 2 anchor curves, Fig. 3 method comparison, Fig. 4 gap vs error (PNG + PDF) |
-| `report.md` | all tables in Markdown, plus the go / no-go reading |
+| `efficiency.csv` | m50, m80 (anchors to reach 50 % / 80 % of the plateau) and AUC over log m |
+| `alignment_scores.csv` | raw and permutation-calibrated mutual kNN and CKA |
+| `spectral_gaps.csv`, `spectral_correlations.csv` | spectral gap per pair and its correlation with alignment error |
+| `report.md`, `figures/` | all tables in Markdown, anchor curves and method comparisons |
 
-## Design decisions to know about (and to state in the paper)
+## Design decisions
 
-**PCA is fitted on the unpaired pool, not on the anchors (default `pca_fit: pool`).**
-The plan says "PCA fit on anchors only, to avoid leakage". The leakage that matters is
-the test set, and the pool never contains test items. Fitting each modality's PCA on its
-own unpaired pool uses no pairing information, and it keeps k fixed: with anchors-only
-PCA the dimension is capped at m − 1, so at m = 10 every method works in 9 dimensions
-and the curve mixes two effects. `pca_fit: anchors` is implemented for the strict variant;
-run it as an ablation.
+**PCA is fitted on each modality's unpaired pool, not on the anchors.** The leakage that
+matters is the test set, and the pool never contains test items. Fitting on the pool uses
+no pairing information and keeps the dimension k fixed. Fitting on the anchors alone would
+cap the dimension at m − 1, so at m = 10 every method would work in 9 dimensions and the curve
+would mix two effects. I ran anchors-only PCA (`pca_fit: anchors`) as an ablation.
 
-**Report `pair_cos` next to Recall.** Recall only checks neighbour order, and it forgives
-a general linear distortion: in the synthetic demo a map with singular values spread over
-400× still gets rotation R@1 within 2–4 % of the linear map, while the mean cosine to the
-true partner shows a 15 % gap. For H2 ("only a rotation") the geometric metric is the
-sharper test.
+**I report `pair_cos` next to Recall.** Recall only checks neighbour order, so it forgives a
+general linear distortion. In the synthetic demo, a map whose singular values are spread
+over 400× still gets rotation Recall@1 within 2–4 % of the linear map. The mean cosine to the
+true partner, by contrast, shows a 15 % gap. For the question "is a rotation enough?" the
+geometric metric is the sharper test.
 
-**k above the signal dimension penalises the rotation.** Ridge can down-weight noise
-dimensions; a rotation cannot. In the demo, rotation/linear `pair_cos` drops from 0.99 to
-0.92 for the exact-rotation encoder going from k = 32 to k = 64. Always show several k.
+**The rotation/linear ratio is read against a reference.** Ridge regression denoises and a
+rotation cannot, so even an exact rotation plus noise scores only 0.92 of the linear map at
+k = 64 (0.99 at k = 32, the latent dimension). I therefore compare ratios at fixed k and
+against this reference, not against 1.
 
-**Ties in retrieval are broken at random** (in expectation), so a collapsed embedding
-scores chance, not zero and not perfect.
+**The plateau is the best of rotation, ridge and CCA.** Ridge is not an upper bound: the
+rotation beat it for GPT-2, and CCA beat it elsewhere.
 
-**Fixed test gallery.** The same 1000 test pairs (seeded) are used for every draw, m and
-method of a study, so curves are comparable; anchors are drawn from the rest.
+**Temporal data uses time-blocked splits.** The test set consists of whole 30-s blocks, so
+no test frame has a near-duplicate neighbour among the anchors. Retrieval also counts a hit
+within ±1 s (Panoptic) or ±2 s (EPIC).
 
-**Identity control** is evaluated in the raw space and only when both encoders share a
-dimension (e.g. `clip_b16` ↔ `clip_text_b16`); after separate PCA the bases are unrelated.
+**Ties in retrieval are broken at random** (in expectation), so a collapsed embedding scores
+chance rather than zero or perfect. **The test gallery is fixed** per study (seeded), and
+anchors are drawn from the rest, so all curves are comparable.
 
-**Calibrated scores** subtract a permutation null (shuffled pairing) and rescale so 0 =
-chance, 1 = perfect. This follows the idea in Gröger et al. (ICML 2026); check their
-exact definition before comparing numbers with theirs.
+**Controls.** A Haar-random rotation gives the chance floor, a rotation fitted on shuffled
+anchors is a sanity check, and the identity map is evaluated in the raw space whenever both
+encoders share one (CLIP image ↔ CLIP text, or one encoder on two cameras).
 
-**Spectral gap (Angle A)** uses a self-tuning Gaussian kernel (bandwidth = distance to the
-7th neighbour) on features, and a Gaussian time kernel within a sequence for real data,
-so the kernel is never the identity (the rebuttal's vacuous case). A global
-median-distance bandwidth was tried first and failed the synthetic check (it grows with
-cluster separation and erases the block structure).
+**Calibrated alignment scores** subtract a permutation null and rescale, so 0 means chance
+and 1 means perfect, following the idea in Gröger et al. (ICML 2026).
 
-## Results so far (18 Dec 2026)
+**Spectral gap.** I use self-tuning Gaussian kernels (bandwidth = distance to the 7th
+neighbour) and, on real data, the feature-space pair kernel K_x ⊙ K_y. A global
+median-distance bandwidth failed the synthetic check. A kernel that also multiplied in a
+Gaussian time kernel turned out to be degenerate on long recordings (gaps of 1e-16 to 1e-5),
+so I dropped it. Any setting with a median gap below 1e-4 is flagged and excluded.
 
-Reports with all tables: `results/<study>/report.md`. Rotation = orthogonal Procrustes.
+## Detailed results
 
-### RQ1: image–text anchor efficiency (COCO 5K, Flickr30k 8K; 1,000-pair test galleries)
+### Image–text
 
-Rotation Recall@1 at m = 2,500, k = 128 (chance 0.001):
+Rotation Recall@1 at m = 2,500, k = 128, COCO / Flickr30k (1,000-pair test galleries;
+chance 0.001):
 
 | image ↓ / text → | CLIP-text | MPNet | MiniLM | Qwen-1.5B | Qwen-0.5B | GPT-2 |
 |---|---|---|---|---|---|---|
@@ -146,79 +171,53 @@ Rotation Recall@1 at m = 2,500, k = 128 (chance 0.001):
 | I-JEPA | 0.126 / 0.141 | 0.118 / 0.112 | 0.105 / 0.099 | 0.061 / 0.051 | 0.057 / 0.050 | 0.028 / 0.015 |
 | MAE | 0.025 / 0.020 | 0.028 / 0.021 | 0.029 / 0.019 | 0.016 / 0.012 | 0.014 / 0.011 | 0.008 / 0.004 |
 
-(COCO / Flickr30k.)
+* The order contrastive > self-distillation > JEPA > reconstruction holds in every column of
+  both datasets except GPT-2, where all encoders are near chance.
+* I-JEPA is the largest image encoder (ViT-H, 632M parameters) yet ranks below the 86M
+  models, so its rank is not a size effect. A layer ablation shows its alignment rising with
+  depth (L16 < L24 < L28 ≈ final), so it is not a layer artifact either. Its smaller
+  pre-training corpus (ImageNet-1k) remains a confound.
+* Sentence encoders (MPNet, MiniLM) beat next-token LMs, and Qwen-1.5B is only marginally
+  better than Qwen-0.5B (at most +0.011).
+* Without any fitting, CLIP image and CLIP text in their own shared space score 0.487 (COCO)
+  and 0.696 (Flickr30k), above any fitted rotation (0.326 / 0.444). Separate PCA plus a
+  rotation loses part of an alignment that already exists.
 
-* **The order is contrastive > self-distillation > JEPA > reconstruction in every column**
-  of both datasets except GPT-2, where all encoders are near chance. **H1 is not supported on image–text**
-  (plan scenario B).
-* The difference is mostly the **ceiling**, not the speed: relative to its own plateau,
-  each encoder except MAE reaches 50 % at m50 = 194–291 anchors on COCO (MPNet, k = 128);
-  on Flickr30k 219–620.
-* **Layer ablation:** I-JEPA's alignment rises with depth (L16 < L24 < L28 ≈ final), so its
-  rank is not a layer artifact. Training data is the open confound (I-JEPA: ImageNet-1k).
-* **Text side:** sentence encoders (MPNet, MiniLM) beat next-token LMs; Qwen-1.5B is only
-  marginally better than Qwen-0.5B (≤ 0.011), so LM scale barely helps. GPT-2 middle layers help a little; Qwen's do not.
-* **Identity control:** CLIP image ↔ CLIP text in the model's own shared space, with no
-  fitting, scores 0.487 (COCO) / 0.696 (Flickr), above any fitted rotation (0.326 / 0.444).
-  Separate PCA plus a rotation loses part of an alignment that exists.
+### Is one rotation enough?
 
-### RQ2: is one rotation enough?
-
-Rotation as a fraction of the linear map at the largest m. `pair_cos` = mean cosine to the
-true partner; Recall forgives distortions that preserve neighbour order.
+The table gives the rotation as a fraction of the linear map at the largest m, measured by
+`pair_cos` (mean cosine to the true partner):
 
 | Setting | pair_cos rotation / linear |
 |---|---|
-| Image–text (COCO, Flickr; excluding MAE and GPT-2) | 0.61–0.86, median ≈ 0.76 |
-| Panoptic, **same encoder on both cameras** | 0.79–0.91 (CLIP 0.86, DINOv2 0.79, I-JEPA 0.85, MAE 0.91) |
+| Image–text (COCO, Flickr30k; excluding MAE and GPT-2) | 0.61–0.86, median ≈ 0.76 |
+| Panoptic, same encoder on both cameras | 0.79–0.91 (CLIP 0.86, DINOv2 0.79, I-JEPA 0.85, MAE 0.91) |
 | Panoptic, different encoders | 0.62–0.81 |
 | UTD-MHAD video → wrist IMU | 0.43–0.63 |
 | EPIC video → head IMU / → audio / audio → IMU | 0.40–0.66 / 0.70–0.75 / 0.44–0.65 |
 | *Reference: exact rotation + noise (synthetic), k = 64 / 32* | *0.92 / 0.99* |
 
-* **The ratio is not absolute:** even an exact rotation plus noise scores 0.92 at k = 64,
-  because ridge regression denoises. Read it against that reference, at fixed k.
-* **Closest to the theorem:** the same encoder viewing two synchronised cameras (the
-  "two observations of one world state" premise) sits near the noisy-rotation reference:
-  consistent with a rotation up to noise. Cross-modal pairs (video/audio → IMU) are far below it.
-* Panoptic retrieval within ±1 s (`R@1_tol`, same encoder, k = 64, m = 2,500): MAE 0.34,
-  I-JEPA 0.16, DINOv2 0.11, CLIP 0.11; random rotation ≈ 0.005. Exact-frame Recall is lower
-  because neighbouring frames in a held-out 30 s block are near-duplicates.
+Only one encoder viewing two synchronized cameras sits near the noisy-rotation reference,
+which is consistent with a rotation up to noise. This result is not trivial. Without fitting,
+the identity map between the two cameras gives Recall@1 within ±1 s of 0.11 (MAE), 0.04
+(I-JEPA), 0.03 (DINOv2) and 0.09 (CLIP), compared with 0.34, 0.16, 0.11 and 0.11 for the
+fitted rotation. Cross-modal sensor pairs, even synchronized ones, are not closer to a
+rotation than image–text, and video–IMU is further from it.
 
-### Sensors: UTD-MHAD video → wrist IMU (861 sequences, 27 actions)
+On Panoptic the pixel-reconstruction encoder (MAE) leads, plausibly because two cameras
+filming one scene share low-level appearance. So JEPA does not lead in every same-state
+setting.
 
-* Video encoder order: **V-JEPA 2 > VideoMAE ≈ DINOv2 (per frame)**. On sensor data the JEPA
-  encoder comes first, the reverse of image–text.
-* **Zero-shot transfer** (Table 2, k = 64, m = 500): an action classifier trained only on IMU
-  embeddings, applied to bridged V-JEPA 2 video, scores **0.80** through a linear map and
-  0.46 through a rotation (IMU-only 0.93; majority-class rate 0.06, uniform chance 0.037;
-  random split, 250 test sequences).
+### Sensors
 
-### RQ3: spectral gap
+**UTD-MHAD** (random split, 250 test sequences): V-JEPA 2 > VideoMAE ≈ DINOv2 (per frame).
+Zero-shot transfer at k = 64 and m = 500 gives 0.80 accuracy through a linear map and 0.46
+through a rotation. For comparison, IMU-only accuracy is 0.93, the majority-class rate 0.06
+and uniform chance 0.037.
 
-* Synthetic worlds: the estimator recovers the known gap (Spearman 0.77, p = 4e-5). A larger
-  gap goes with **lower subspace error** (ρ = −0.55, p = 0.009) but **higher instance error**
-  (ρ = +0.64). State H3 in terms of subspace recovery. The relation is carried by the
-  well-separated worlds: without the 3 largest-gap worlds, subspace ρ = −0.36 (p = 0.15).
-* **Real data: not supported.** With the validated feature-space pair kernel, gap vs.
-  subspace error (r = 4 / 8): Panoptic −0.31 / −0.32 (n = 16), EPIC video→audio −0.03 / −0.31,
-  video→IMU +0.20 / +0.77 (n = 6), audio→IMU +0.60 / +0.80 (n = 4). No consistent sign,
-  nothing significant after correction. Real gaps (~1e-3 – 3e-2) are far smaller than synthetic
-  ones (up to 0.7).
-* An earlier real-data kernel (time × both feature kernels) was degenerate on long recordings
-  (gaps 1e-16 – 1e-5); its correlations were noise and are withdrawn. Degenerate settings are
-  now flagged in `spectral_correlations.csv`.
-
-### Calibrated alignment scores (Table 3)
-
-Agree with anchor efficiency on Panoptic (an encoder paired with itself scores highest for MAE
-0.86, I-JEPA 0.77, CLIP 0.68 calibrated CKA, but not for DINOv2). On COCO mutual kNN ranks DINOv2 above CLIP while CKA and
-anchor efficiency rank CLIP first: report both.
-
-### Sensors: EPIC-KITCHENS-100 (20 videos, 54 min, 1,626 synchronised 2-s windows)
-
-The 1,000-window test set (whole 30-s blocks) leaves about 600 anchors, so the curves stop at m = 500.
-Retrieval within ±2 s (`R@1_tol`, k = 128, m = 500); the random-rotation and shuffled controls sit at 0.003.
+**EPIC-KITCHENS-100** (1,626 synchronized 2-s windows; the 1,000-window block test set leaves
+about 600 anchors, so the curves stop at m = 500). Retrieval within ±2 s at k = 128 and
+m = 500; the random-rotation and shuffled controls sit at 0.003.
 
 | Pair | Rotation | Best linear | pair_cos rotation / linear |
 |---|---|---|---|
@@ -226,38 +225,56 @@ Retrieval within ±2 s (`R@1_tol`, k = 128, m = 500); the random-rotation and sh
 | Video → audio | V-JEPA 2 0.044, DINOv2 0.042–0.048, VideoMAE 0.018–0.023 | ≈ rotation (V-JEPA 2: 0.043–0.047) | 0.70–0.75 |
 | Audio → IMU | 0.008–0.011 | 0.009–0.013 | 0.44–0.67 |
 
-* **Video → IMU:** V-JEPA 2 again leads, by both linear-map recall and calibrated CKA
-  (0.39 vs. 0.27 for VideoMAE and 0.22 for DINOv2, IMU-JEPA). The rotation gets about half
-  of the linear map's recall: the same picture as UTD-MHAD.
-* **Video → audio:** the rotation matches the linear map in retrieval, and the pair_cos ratio
-  is the highest among the sensor pairs, though still below the image–text median (0.76).
-* **Audio → IMU:** barely above the controls (about 3×). It is the weakest pair.
-* Absolute recall is low (1,000-item gallery of egocentric kitchen footage, much of it
-  near-static). Every number is still ≥ 10× above the controls except audio → IMU.
+* **Video → IMU:** V-JEPA 2 leads again. It beats VideoMAE and DINOv2 in 20 out of 20 paired
+  anchor draws for both IMU encoders (Wilcoxon p < 1e-4), and also leads under calibrated
+  CKA (0.39 vs. 0.27 and 0.22). The linear map retrieves about twice as often as the
+  rotation, as on UTD-MHAD.
+* **Video → audio:** the rotation matches the linear map in retrieval. Its pair_cos ratio is
+  the highest among the sensor pairs but still below the image–text median.
+* **Audio → IMU:** barely above the controls; it is the weakest pair.
+* Absolute recall is low because the 1,000-item gallery is egocentric kitchen footage, much
+  of it near-static.
 
-### Checks added after review (`scripts/revision_checks.py`)
+### Calibrated alignment scores
 
-* **Panoptic identity control** (same encoder, two cameras, no fitting), R@1 within ±1 s:
-  MAE 0.11, I-JEPA 0.04, DINOv2 0.03, CLIP 0.09, against 0.34, 0.16, 0.11, 0.11 for the fitted
-  rotation (k = 64). The same-encoder rotation result is not trivial.
-* **EPIC video → IMU**: V-JEPA 2 beats VideoMAE and DINOv2 in 20/20 paired anchor draws for
-  both IMU encoders (Wilcoxon p < 1e-4).
-* **H2 verdict**: supported only for one encoder viewing two cameras; contradicted for
-  cross-modal sensor pairs (video–IMU 0.40–0.66 and video–audio 0.70–0.75 are not above the
-  image–text median 0.76).
+Calibrated CKA and mutual kNN mostly agree with anchor efficiency, but not always.
+- **Panoptic:** an encoder paired with itself scores highest for MAE (0.86), I-JEPA (0.77) and CLIP (0.68), but not for DINOv2.
+- **COCO:** mutual kNN ranks DINOv2 above CLIP, while CKA and anchor efficiency rank CLIP first.
+- **EPIC video–audio:** DINOv2 scores above V-JEPA 2 on both metrics.
 
-## Verification status
+I take this as a reason not to rely on a single alignment score.
 
-Run on real data (Kaggle T4): every image and text encoder in the registry except
-`siglip_text_b16`; CLAP and AST on audio; V-JEPA 2, VideoMAE and DINOv2-per-frame on video; both IMU encoders;
-`pairdata.coco`, `flickr30k` (Parquet mirror), `panoptic` (5 sequences) and `utd_mhad`.
-The EPIC CSV header matches the `pairdata.synced` defaults (`Milliseconds`, ~195 Hz).
+### Spectral gap
 
-Still open:
+In 21 synthetic worlds the estimator recovers the known gap (Spearman 0.77, p = 4e-5). A
+larger gap goes with lower subspace error (ρ = −0.55, p = 0.009) but higher instance error
+(ρ = +0.64), so a hypothesis about the gap has to say which error it means. The relation is
+carried by the well-separated worlds: without the three largest-gap worlds, the subspace
+correlation drops to ρ = −0.36 (p = 0.15).
 
-* The text JEPA of Balestriero & LeCun is not in the registry: add it when their code is
-  released (a new `EncoderSpec` and, if needed, a loader in `encoders/hf.py`).
-* No AudioMAE checkpoint loadable without custom code was chosen; `ast_audioset`
-  (supervised) stands in.
-* IMU encoders are trained per dataset on its anchor pool only (UTD-MHAD: random split,
-  test 250; EPIC: 30 s block split, test 1,000), with the sweep's split seed.
+On real data, gap and subspace error show no consistent sign, and nothing is significant
+after correction:
+
+| Dataset | ρ at r = 4 | ρ at r = 8 | Pairs |
+|---|---|---|---|
+| Panoptic | −0.31 | −0.32 | 16 |
+| EPIC video → audio | −0.03 | −0.31 | 6 |
+| EPIC video → IMU | +0.20 | +0.77 | 6 |
+| EPIC audio → IMU | +0.60 | +0.80 | 4 |
+
+Real gaps (about 1e-3 to 3e-2) fall in the small-gap range where the synthetic relation
+also disappears.
+
+## Limitations
+
+* All encoders are frozen and public, so the training objective is confounded with
+  architecture, model size and pre-training data. In particular, V-JEPA 2 (300M) is larger
+  than VideoMAE and DINOv2 (86M each).
+* The UTD-MHAD split is random over sequences rather than cross-subject.
+* The datasets are subsets: 54 minutes of EPIC footage, for example, limit that study to
+  500 anchors.
+* The IMU encoders are small models I trained on each dataset's anchor pool.
+* The text JEPA of Balestriero & LeCun was not available, so I could not test the theorem
+  with JEPAs on both sides of an image–text pair.
+* No AudioMAE checkpoint was loadable without custom code, so the supervised AST model
+  stands in.
